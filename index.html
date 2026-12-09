@@ -135,13 +135,7 @@
           <li>This repeats until the destination is settled, then the route is traced back through the "via" pointers. With the heap this costs O((V + E) log V).</li>
           <li>Alternative routes use <strong>Yen's algorithm</strong>, which finds the next-best loop-free routes by re-running Dijkstra with parts of the best routes banned.</li>
         </ol>
-        <h2 style="margin-top:18px">About the data</h2>
-        <p>
-          Road distances are approximate, hand-estimated values; replace them with measured distances
-          (for example from Google Maps or OpenStreetMap) before relying on the results. Map markers use approximate coordinates. Travel times assume average tanker speeds of
-          60 km/h on long highway links (7 km or more), 40 km/h on arterial links (3.5 to 7 km) and 25 km/h on short urban links.
-          These are assumptions, not measurements. The map layout is schematic. Station and link data live in <code>data.js</code>.
-        </p>
+       
       </section>
     </div>
   </main>
