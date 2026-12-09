@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Blantyre Fuel Distribution - Dijkstra Shortest Path</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -49,7 +50,10 @@
           </div>
         </div>
 
-        <button type="button" id="findButton" class="primary">Find route</button>
+        <div class="planner-actions">
+          <button type="button" id="useLocBtn" class="secondary" title="Use my current location as start" aria-label="Use my current location as start">📍</button>
+          <button type="button" id="findButton" class="primary">Find route</button>
+        </div>
         <p class="hint">20 stations and 30 road links are modelled. Press Enter in either box to search. You can also click stations on the Network Map tab.</p>
         <div id="output" aria-live="polite"></div>
       </section>
@@ -59,10 +63,10 @@
       <section class="card" aria-labelledby="map-title">
         <h2 id="map-title">Network map</h2>
         <p class="hint" style="margin-top:0">
-          Schematic, not to scale. Click a station to set it as the start or destination
+          Click a station to set it as the start or destination
           (<strong id="pickHint">next click sets the start</strong>). Click a road to close or reopen it.
         </p>
-        <div class="graph-wrap"><svg id="graph" role="group" aria-label="Network map of Blantyre fuel stations and roads"></svg></div>
+        <div class="graph-wrap"><div id="map" role="region" aria-label="Network map of Blantyre fuel stations"></div></div>
         <ul class="legend" aria-label="Map legend">
           <li><span class="dot start"></span> Start</li>
           <li><span class="dot end"></span> Destination</li>
@@ -71,6 +75,21 @@
           <li><span class="swatch closed"></span> Closed road</li>
           <li><span class="swatch"></span> Open road (label = <span id="legendUnit">km</span>)</li>
         </ul>
+      </section>
+
+      <section class="card">
+        <details class="panel" id="nearbyPanel" open>
+          <summary>Nearby stations (<span id="nearestStatus">idle</span>)</summary>
+          <div class="walk-controls">
+            <button type="button" id="nearToggle" data-on="">📍 Start tracking</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Node</th><th>Station</th><th class="num">Distance</th><th class="num">ETA</th><th></th></tr></thead>
+              <tbody id="nearestBody"><tr><td colspan="5" class="hint">Start tracking to see the closest stations.</td></tr></tbody>
+            </table>
+          </div>
+        </details>
       </section>
 
       <section class="card">
@@ -119,7 +138,7 @@
         <h2 style="margin-top:18px">About the data</h2>
         <p>
           Road distances are approximate, hand-estimated values; replace them with measured distances
-          (for example from Google Maps or OpenStreetMap) before relying on the results. Travel times assume average tanker speeds of
+          (for example from Google Maps or OpenStreetMap) before relying on the results. Map markers use approximate coordinates. Travel times assume average tanker speeds of
           60 km/h on long highway links (7 km or more), 40 km/h on arterial links (3.5 to 7 km) and 25 km/h on short urban links.
           These are assumptions, not measurements. The map layout is schematic. Station and link data live in <code>data.js</code>.
         </p>
@@ -127,8 +146,11 @@
     </div>
   </main>
 
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="data.js"></script>
   <script src="graph.js"></script>
+  <script src="map.js"></script>
+  <script src="nearest.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

@@ -44,6 +44,13 @@ function roadKey(a, b) {
   return [a, b].sort().join("|");
 }
 
+const roadByKey = new Map(roads.map(road => [road.key, road]));
+const adjacency = new Map(Object.keys(stations).map(id => [id, []]));
+for (const road of roads) {
+  adjacency.get(road.from).push({ to: road.to, road });
+  adjacency.get(road.to).push({ to: road.from, road });
+}
+
 function edgeWeight(road, metric) {
   return road[metric];
 }
@@ -65,19 +72,15 @@ function dijkstra(start, end, metric, closedRoads = new Set(), bannedNodes = new
     if (settled.has(current) || entry.priority !== distances[current]) continue;
 
     const relaxing = [];
-    for (const road of roads) {
-      let neighbor = null;
-      if (road.from === current) neighbor = road.to;
-      else if (road.to === current) neighbor = road.from;
-      if (!neighbor || settled.has(neighbor) || bannedNodes.has(neighbor) ||
+    for (const { to, road } of adjacency.get(current)) {
+      if (settled.has(to) || bannedNodes.has(to) ||
           closedRoads.has(road.key) || bannedRoads.has(road.key)) continue;
-
       const candidate = distances[current] + edgeWeight(road, metric);
-      if (candidate < distances[neighbor]) {
-        distances[neighbor] = candidate;
-        previous[neighbor] = current;
-        heap.push({ node: neighbor, priority: candidate });
-        relaxing.push(neighbor);
+      if (candidate < distances[to]) {
+        distances[to] = candidate;
+        previous[to] = current;
+        heap.push({ node: to, priority: candidate });
+        relaxing.push(to);
       }
     }
 
@@ -115,15 +118,13 @@ function dijkstra(start, end, metric, closedRoads = new Set(), bannedNodes = new
 
 function pathDistance(path) {
   return path.slice(1).reduce((sum, node, index) => {
-    const road = roads.find(item => item.key === roadKey(path[index], node));
-    return sum + (road ? road.km : 0);
+    return sum + (roadByKey.get(roadKey(path[index], node))?.km ?? 0);
   }, 0);
 }
 
 function pathTime(path) {
   return path.slice(1).reduce((sum, node, index) => {
-    const road = roads.find(item => item.key === roadKey(path[index], node));
-    return sum + (road ? road.min : 0);
+    return sum + (roadByKey.get(roadKey(path[index], node))?.min ?? 0);
   }, 0);
 }
 
@@ -169,103 +170,4 @@ function kShortestPaths(start, end, metric, closedRoads, limit = 3) {
     accepted.push(best);
   }
   return accepted;
-}
-
-function drawGraph(state = {}) {
-  const svg = document.getElementById("graph");
-  const metric = state.metric || "km";
-  const routePaths = state.routes || [];
-  const closedRoads = state.closedRoads || new Set();
-  const walkthrough = state.walkthrough || null;
-  const routeEdges = new Set();
-  const altEdges = new Set();
-  routePaths.forEach((route, index) => {
-    route.path.slice(1).forEach((node, i) => {
-      const key = roadKey(route.path[i], node);
-      (index === 0 ? routeEdges : altEdges).add(key);
-    });
-  });
-
-  svg.replaceChildren();
-  svg.setAttribute("viewBox", "0 0 800 470");
-  const edgeLayer = document.createElementNS("http://www.w3.org/2000/svg", "g");
-  const nodeLayer = document.createElementNS("http://www.w3.org/2000/svg", "g");
-
-  roads.forEach(road => {
-    const a = stations[road.from];
-    const b = stations[road.to];
-    const group = document.createElementNS(svg.namespaceURI, "g");
-    const classes = ["edge"];
-    if (closedRoads.has(road.key)) classes.push("blocked");
-    else if (routeEdges.has(road.key)) classes.push("on-route");
-    else if (altEdges.has(road.key)) classes.push("alt-route");
-    if (walkthrough && walkthrough.relaxingRoad === road.key) classes.push("relaxing");
-    group.setAttribute("class", classes.join(" "));
-    group.setAttribute("tabindex", "0");
-    group.setAttribute("role", "button");
-    group.setAttribute("aria-label", `${road.from} to ${road.to}, ${road.km} km, ${closedRoads.has(road.key) ? "closed" : "open"}. Click to toggle closure.`);
-    group.dataset.roadKey = road.key;
-
-    const hit = document.createElementNS(svg.namespaceURI, "line");
-    hit.setAttribute("class", "hit");
-    hit.setAttribute("x1", a.x);
-    hit.setAttribute("y1", a.y);
-    hit.setAttribute("x2", b.x);
-    hit.setAttribute("y2", b.y);
-    const line = document.createElementNS(svg.namespaceURI, "line");
-    line.setAttribute("class", "line");
-    line.setAttribute("x1", a.x);
-    line.setAttribute("y1", a.y);
-    line.setAttribute("x2", b.x);
-    line.setAttribute("y2", b.y);
-    const label = document.createElementNS(svg.namespaceURI, "text");
-    label.setAttribute("class", "wlabel");
-    label.setAttribute("x", (a.x + b.x) / 2);
-    label.setAttribute("y", (a.y + b.y) / 2 - 5);
-    label.textContent = metric === "km" ? road.km.toFixed(1) : road.min.toFixed(1);
-    group.append(hit, line, label);
-    group.addEventListener("click", () => svg.dispatchEvent(new CustomEvent("roadtoggle", { detail: { key: road.key } })));
-    group.addEventListener("keydown", event => {
-      if (event.key === "Enter" || event.key === " ") {
-        event.preventDefault();
-        group.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-      }
-    });
-    edgeLayer.appendChild(group);
-  });
-
-  Object.entries(stations).forEach(([id, station]) => {
-    const group = document.createElementNS(svg.namespaceURI, "g");
-    const classes = ["node"];
-    if (routePaths.some(route => route.path.includes(id))) classes.push("on-route");
-    if (walkthrough && walkthrough.frontier.includes(id)) classes.push("frontier");
-    if (walkthrough && walkthrough.settled.includes(id)) classes.push("visited");
-    if (walkthrough && walkthrough.current === id) classes.push("current");
-    if (state.start === id) classes.push("start");
-    if (state.end === id) classes.push("end");
-    group.setAttribute("class", classes.join(" "));
-    group.setAttribute("tabindex", "0");
-    group.setAttribute("role", "button");
-    group.setAttribute("aria-label", `${id}: ${station.name}. Click to select as start or destination.`);
-    group.dataset.station = id;
-    const circle = document.createElementNS(svg.namespaceURI, "circle");
-    circle.setAttribute("cx", station.x);
-    circle.setAttribute("cy", station.y);
-    circle.setAttribute("r", "16");
-    const text = document.createElementNS(svg.namespaceURI, "text");
-    text.setAttribute("x", station.x);
-    text.setAttribute("y", station.y);
-    text.textContent = id;
-    group.append(circle, text);
-    group.addEventListener("click", () => svg.dispatchEvent(new CustomEvent("stationpick", { detail: { id } })));
-    group.addEventListener("keydown", event => {
-      if (event.key === "Enter" || event.key === " ") {
-        event.preventDefault();
-        group.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-      }
-    });
-    nodeLayer.appendChild(group);
-  });
-
-  svg.append(edgeLayer, nodeLayer);
 }

@@ -125,7 +125,7 @@ function refreshGraph() {
   const end = resolveStation(endInput.value);
   const selected = routeOptions.length ? [routeOptions[selectedRoute], ...routeOptions.filter((_, index) => index !== selectedRoute)] : [];
   const step = walkthroughIndex >= 0 ? walkthroughSteps[walkthroughIndex] : null;
-  drawGraph({
+  drawMap({
     start,
     end,
     routes: selected,
@@ -134,6 +134,7 @@ function refreshGraph() {
     walkthrough: step
   });
   document.getElementById("legendUnit").textContent = metricSelect.value;
+  if (map) setTimeout(() => map.invalidateSize(), 0);
 }
 
 function renderWalkthrough() {
@@ -300,8 +301,8 @@ document.getElementById("walkReset").addEventListener("click", () => {
   setWalkthroughStep(-1);
 });
 document.getElementById("walkPlay").addEventListener("click", toggleWalkthroughPlay);
-document.getElementById("graph").addEventListener("roadtoggle", event => toggleRoad(event.detail.key));
-document.getElementById("graph").addEventListener("stationpick", event => handleStationPick(event.detail.id));
+document.addEventListener("roadtoggle", event => toggleRoad(event.detail.key));
+document.addEventListener("stationpick", event => handleStationPick(event.detail.id));
 
 const mainTabs = [...document.querySelectorAll('[role="tab"]')];
 
@@ -332,5 +333,6 @@ mainTabs.forEach((tab, index) => {
 
 populateStationSuggestions();
 renderRoadClosures();
-drawGraph({ closedRoads });
+initMap();
+drawMap({ closedRoads });
 renderWalkthrough();

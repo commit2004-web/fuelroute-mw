@@ -111,7 +111,9 @@ button:focus-visible { outline: 3px solid var(--blue-dark); outline-offset: 2px;
 button:disabled { opacity: 0.45; cursor: not-allowed; }
 button.secondary { color: var(--blue); background: #fff; border: 1px solid var(--blue); }
 button.secondary:hover:not(:disabled) { background: #eaf2f8; }
-button.primary { width: 100%; margin-top: 20px; }
+.planner-actions { display: flex; gap: 10px; margin-top: 20px; }
+.planner-actions button.primary { flex: 1; width: auto; margin-top: 0; }
+.planner-actions button.secondary { flex: 0 0 52px; padding: 10px; font-size: 19px; }
 button.swap { padding: 12px 14px; font-size: 18px; line-height: 1; }
 .hint { margin: 12px 0 0; font-size: 13px; opacity: 0.75; }
 
@@ -157,29 +159,19 @@ td.node { width: 70px; white-space: nowrap; }
 tr.is-current { background-color: #fcf3cf !important; }
 
 .graph-wrap { overflow: auto; border: 1px solid #ddd; border-radius: 8px; background: #fbfcfd; margin-top: 12px; }
-#graph { display: block; width: 100%; height: auto; min-width: 640px; }
-.edge { cursor: pointer; }
-.edge .hit { stroke: transparent; stroke-width: 18; }
-.edge .line { stroke: #9aa7b2; stroke-width: 2; fill: none; }
-.edge.alt-route .line { stroke: var(--orange); stroke-width: 4; }
-.edge.on-route .line { stroke: var(--green); stroke-width: 6; }
-.edge.relaxing .line { stroke: var(--sky); stroke-width: 5; }
-.edge.blocked .line { stroke: var(--red); stroke-width: 3; stroke-dasharray: 6 5; }
-.edge .wlabel { font-size: 10px; fill: #444; text-anchor: middle; paint-order: stroke; stroke: #fbfcfd; stroke-width: 3px; pointer-events: none; }
-.edge:hover .line, .edge:focus-visible .line { stroke-width: 6; }
-.edge:focus-visible { outline: none; }
-.node { cursor: pointer; }
-.node circle { fill: #fff; stroke: var(--blue); stroke-width: 2.5; }
-.node text { font-size: 10px; font-weight: 700; fill: var(--blue); text-anchor: middle; dominant-baseline: central; pointer-events: none; }
-.node.on-route circle { fill: #d5f5e3; stroke: var(--green); }
-.node.frontier circle { fill: #fdebd0; stroke: var(--orange); }
-.node.visited circle { fill: #d6eaf8; stroke: var(--sky); }
-.node.current circle { fill: #f9e79f; stroke: #b7950b; stroke-width: 4; }
-.node.start circle { fill: var(--blue); stroke: var(--blue); }
-.node.end circle { fill: var(--green); stroke: var(--green); }
-.node.start text, .node.end text { fill: #fff; }
-.node:focus-visible circle { stroke-width: 5; }
-.node:focus-visible { outline: none; }
+#map { height: 520px; width: 100%; border-radius: 8px; }
+.leaflet-container { font-family: inherit; }
+button.linkish {
+  background: none;
+  border: none;
+  color: var(--blue);
+  padding: 2px 6px;
+  font-size: 13px;
+  cursor: pointer;
+  text-decoration: underline;
+}
+button.linkish:hover:not(:disabled) { color: var(--blue-dark); background: none; }
+#nearbyPanel summary { font-size: 1rem; }
 .legend { display: flex; flex-wrap: wrap; gap: 14px 22px; margin: 14px 0 0; padding: 0; list-style: none; font-size: 13px; }
 .legend li { display: flex; align-items: center; gap: 8px; }
 .swatch { display: inline-block; width: 26px; height: 0; border-top: 4px solid #9aa7b2; }
@@ -217,6 +209,7 @@ details.panel[open] > summary { margin-bottom: 8px; }
   .controls { grid-template-columns: 1fr; }
   button.swap { justify-self: start; }
   .field-row { grid-template-columns: 1fr; }
+  #map { height: 420px; }
   .distance { font-size: 24px; }
 }
 
