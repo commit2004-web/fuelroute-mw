@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Blantyre Fuel Distribution - Dijkstra Shortest Path</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header>
+    <h1>Blantyre Fuel Distribution Network</h1>
+    <p class="subtitle">Pick a starting fuel facility and a destination station to find the shortest or fastest driving route, compare alternatives, and test what happens when a road is closed.</p>
+  </header>
+
+  <main>
+    <div class="main-tabs" role="tablist" aria-label="Application sections">
+      <button type="button" class="main-tab" id="tab-planner" role="tab" aria-controls="panel-planner" aria-selected="true" tabindex="0">Route Planner</button>
+      <button type="button" class="main-tab" id="tab-map" role="tab" aria-controls="panel-map" aria-selected="false" tabindex="-1">Network Map</button>
+      <button type="button" class="main-tab" id="tab-guide" role="tab" aria-controls="panel-guide" aria-selected="false" tabindex="-1">How It Works</button>
+    </div>
+
+    <div id="panel-planner" class="tab-panel" role="tabpanel" aria-labelledby="tab-planner" tabindex="0">
+      <section class="card" aria-labelledby="planner-title">
+        <h2 id="planner-title" class="sr-only">Route planner</h2>
+        <div class="controls">
+          <div class="field">
+            <label for="startInput">Start station (source)</label>
+            <input type="text" id="startInput" list="stationList" placeholder="ID or name, e.g. N1 or Depot" autocomplete="off" />
+          </div>
+          <button type="button" id="swapButton" class="secondary swap" aria-label="Swap start and destination" title="Swap start and destination">&#8644;</button>
+          <div class="field">
+            <label for="endInput">Destination station (target)</label>
+            <input type="text" id="endInput" list="stationList" placeholder="ID or name, e.g. N19 or Munif" autocomplete="off" />
+          </div>
+        </div>
+        <datalist id="stationList"></datalist>
+
+        <div class="field-row">
+          <div class="field">
+            <label for="metricSelect">Optimise for</label>
+            <select id="metricSelect">
+              <option value="km">Shortest distance (km)</option>
+              <option value="min">Fastest trip (estimated minutes)</option>
+            </select>
+          </div>
+          <div class="field">
+            <span class="label">Closed roads</span>
+            <span id="closureSummary">None</span>
+          </div>
+        </div>
+
+        <button type="button" id="findButton" class="primary">Find route</button>
+        <p class="hint">20 stations and 30 road links are modelled. Press Enter in either box to search. You can also click stations on the Network Map tab.</p>
+        <div id="output" aria-live="polite"></div>
+      </section>
+    </div>
+
+    <div id="panel-map" class="tab-panel" role="tabpanel" aria-labelledby="tab-map" tabindex="0" hidden>
+      <section class="card" aria-labelledby="map-title">
+        <h2 id="map-title">Network map</h2>
+        <p class="hint" style="margin-top:0">
+          Schematic, not to scale. Click a station to set it as the start or destination
+          (<strong id="pickHint">next click sets the start</strong>). Click a road to close or reopen it.
+        </p>
+        <div class="graph-wrap"><svg id="graph" role="group" aria-label="Network map of Blantyre fuel stations and roads"></svg></div>
+        <ul class="legend" aria-label="Map legend">
+          <li><span class="dot start"></span> Start</li>
+          <li><span class="dot end"></span> Destination</li>
+          <li><span class="swatch route"></span> Selected route</li>
+          <li><span class="swatch alt"></span> Alternative route</li>
+          <li><span class="swatch closed"></span> Closed road</li>
+          <li><span class="swatch"></span> Open road (label = <span id="legendUnit">km</span>)</li>
+        </ul>
+      </section>
+
+      <section class="card">
+        <details class="panel" id="closuresPanel">
+          <summary>Road closures (<span id="closureCount">0</span>)</summary>
+          <p class="hint" style="margin-top:0">Tick a road to close it and watch the routes reroute. If a station becomes unreachable you will be told.</p>
+          <div id="roadList" class="road-list"></div>
+          <button type="button" id="reopenAll" class="secondary" style="margin-top:14px">Reopen all roads</button>
+        </details>
+      </section>
+    </div>
+
+    <div id="panel-guide" class="tab-panel" role="tabpanel" aria-labelledby="tab-guide" tabindex="0" hidden>
+      <section class="card">
+        <details class="panel" id="walkthrough">
+          <summary>Algorithm walkthrough</summary>
+          <p class="hint" style="margin-top:0">Step through Dijkstra's algorithm for the current start, destination and closures. On the map, blue stations are settled, orange ones are in the queue, and the yellow one is being processed.</p>
+          <div class="walk-controls">
+            <button type="button" id="walkReset" class="secondary">&#9198; Reset</button>
+            <button type="button" id="walkPrev" class="secondary">&#9664; Prev</button>
+            <button type="button" id="walkPlay">&#9654; Play</button>
+            <button type="button" id="walkNext" class="secondary">Next &#9654;</button>
+            <span id="walkCount" class="walk-count"></span>
+          </div>
+          <div id="walkText" class="walk-text" aria-live="polite"></div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Node</th><th>Station</th><th class="num">Distance</th><th>Via</th><th>Status</th></tr>
+              </thead>
+              <tbody id="walkBody"></tbody>
+            </table>
+          </div>
+        </details>
+      </section>
+
+      <section class="card how">
+        <h2>How it works</h2>
+        <ol>
+          <li>Every station starts with distance &infin;, except the start (0).</li>
+          <li>A <strong>min-heap</strong> always hands back the unsettled station with the smallest known distance. That distance is now final.</li>
+          <li>Each road leaving that station is checked: if going through it gives a neighbour a shorter distance, the neighbour's distance and "via" station are updated.</li>
+          <li>This repeats until the destination is settled, then the route is traced back through the "via" pointers. With the heap this costs O((V + E) log V).</li>
+          <li>Alternative routes use <strong>Yen's algorithm</strong>, which finds the next-best loop-free routes by re-running Dijkstra with parts of the best routes banned.</li>
+        </ol>
+        <h2 style="margin-top:18px">About the data</h2>
+        <p>
+          Road distances are approximate, hand-estimated values; replace them with measured distances
+          (for example from Google Maps or OpenStreetMap) before relying on the results. Travel times assume average tanker speeds of
+          60 km/h on long highway links (7 km or more), 40 km/h on arterial links (3.5 to 7 km) and 25 km/h on short urban links.
+          These are assumptions, not measurements. The map layout is schematic. Station and link data live in <code>data.js</code>.
+        </p>
+      </section>
+    </div>
+  </main>
+
+  <script src="data.js"></script>
+  <script src="graph.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
