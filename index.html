@@ -1,337 +1,161 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Blantyre Fuel Distribution - Dijkstra Shortest Path</title>
-    <link
-      rel="stylesheet"
-      href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
-    />
-    <link rel="stylesheet" href="style.css" />
-  </head>
-  <body>
-    <header>
-      <h1>Blantyre Fuel Distribution Network</h1>
-      <p class="subtitle">
-        Pick a starting fuel facility and a destination station to find the
-        shortest or fastest driving route, compare alternatives, and test what
-        happens when a road is closed.
-      </p>
-    </header>
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FuelRoute MW - Dashboard</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="logo">
+      <h1>FuelRoute MW</h1>
+      <span class="status-indicator">Live Network</span>
+    </div>
+    <p class="subtitle">Blantyre Fuel Distribution Network</p>
+  </header>
 
-    <main>
-      <div class="main-tabs" role="tablist" aria-label="Application sections">
-        <button
-          type="button"
-          class="main-tab"
-          id="tab-planner"
-          role="tab"
-          aria-controls="panel-planner"
-          aria-selected="true"
-          tabindex="0"
-        >
-          Route Planner
-        </button>
-        <button
-          type="button"
-          class="main-tab"
-          id="tab-map"
-          role="tab"
-          aria-controls="panel-map"
-          aria-selected="false"
-          tabindex="-1"
-        >
-          Network Map
-        </button>
-        <button
-          type="button"
-          class="main-tab"
-          id="tab-guide"
-          role="tab"
-          aria-controls="panel-guide"
-          aria-selected="false"
-          tabindex="-1"
-        >
-          How It Works
-        </button>
-      </div>
-
-      <div
-        id="panel-planner"
-        class="tab-panel"
-        role="tabpanel"
-        aria-labelledby="tab-planner"
-        tabindex="0"
-      >
-        <section class="card" aria-labelledby="planner-title">
-          <h2 id="planner-title" class="sr-only">Route planner</h2>
-
-          <div class="controls">
-            <div class="field combo-wrap">
-              <label for="startInput">Start station (source)</label>
-              <input
-                type="text"
-                id="startInput"
-                role="combobox"
-                aria-autocomplete="list"
-                aria-controls="startListbox"
-                aria-expanded="false"
-                autocomplete="off"
-                placeholder="ID, name, brand, or road — e.g. N1 or Puma"
-              />
-              <ul
-                id="startListbox"
-                class="combo-list"
-                role="listbox"
-                hidden
-              ></ul>
-            </div>
-            <button
-              type="button"
-              id="swapButton"
-              class="secondary swap"
-              aria-label="Swap start and destination"
-              title="Swap start and destination"
-            >
-              &#8644;
-            </button>
-            <div class="field combo-wrap">
-              <label for="endInput">Destination station (target)</label>
-              <input
-                type="text"
-                id="endInput"
-                role="combobox"
-                aria-autocomplete="list"
-                aria-controls="endListbox"
-                aria-expanded="false"
-                autocomplete="off"
-                placeholder="ID, name, brand, or road"
-              />
-              <ul id="endListbox" class="combo-list" role="listbox" hidden></ul>
-            </div>
-            <button
-              type="button"
-              id="useLocBtn"
-              class="secondary"
-              title="Use my current location as start"
-              aria-label="Use my current location as start"
-            >
-              📍
-            </button>
+  <main class="dashboard">
+    <!-- Left Sidebar -->
+    <aside class="sidebar">
+      
+      <!-- Route Planner -->
+      <section class="card">
+        <h2 class="card-title">Route Planner</h2>
+        <div class="controls">
+          <div class="field combo-wrap">
+            <label for="startInput">Start station</label>
+            <input type="text" id="startInput" role="combobox" aria-autocomplete="list"
+                   aria-controls="startListbox" aria-expanded="false" autocomplete="off"
+                   placeholder="ID, name, or brand" />
+            <ul id="startListbox" class="combo-list" role="listbox" hidden></ul>
+          </div>
+          
+          <div class="swap-row">
+            <button type="button" id="swapButton" class="icon-btn" aria-label="Swap start and destination" title="Swap">&#8644; Swap</button>
+            <button type="button" id="useLocBtn" class="icon-btn" aria-label="Use current location as start" title="Use Location">📍 My Location</button>
+            <button type="button" id="clearBtn" class="icon-btn text-red" aria-label="Clear selections" title="Clear">✕ Clear</button>
           </div>
 
-          <div class="field-row">
-            <div class="field">
-              <label for="metricSelect">Optimise for</label>
-              <select id="metricSelect">
-                <option value="km">Shortest distance (km)</option>
-                <option value="min">Fastest trip (estimated minutes)</option>
-              </select>
-            </div>
-            <div class="field">
-              <span class="label">Closed roads</span>
-              <span id="closureSummary">None</span>
-            </div>
+          <div class="field combo-wrap">
+            <label for="endInput">Destination</label>
+            <input type="text" id="endInput" role="combobox" aria-autocomplete="list"
+                   aria-controls="endListbox" aria-expanded="false" autocomplete="off"
+                   placeholder="ID, name, or brand" />
+            <ul id="endListbox" class="combo-list" role="listbox" hidden></ul>
           </div>
+        </div>
 
-          <div class="planner-actions">
-            <button
-              type="button"
-              id="useLocBtn"
-              class="secondary"
-              title="Use my current location as start"
-              aria-label="Use my current location as start"
-            >
-              📍
-            </button>
-            <button type="button" id="findButton" class="primary">
-              Find route
-            </button>
+        <div class="field mt-3">
+  <label>Optimise for</label>
+  <!-- Hidden select to keep app.js logic intact -->
+  <select id="metricSelect" style="display: none;">
+    <option value="km" selected>km</option>
+    <option value="min">min</option>
+  </select>
+  <div class="segmented-control" role="radiogroup" aria-label="Route preference">
+              <input type="radio" name="metric" value="km" checked class="sr-only">
+              <span>Shortest (km)</span>
+            </label>
+            <label>
+              <input type="radio" name="metric" value="min" class="sr-only">
+              <span>Fastest (min)</span>
+            </label>
           </div>
-          <p class="hint">
-            20 stations and 30 road links are modelled. Press Enter in either
-            box to search. You can also click stations on the Network Map tab.
-          </p>
-          <div id="output" aria-live="polite"></div>
-        </section>
+        </div>
+
+        <button type="button" id="findButton" class="primary mt-3">Find Route</button>
+        <div id="output" aria-live="polite"></div>
+      </section>
+
+      <!-- Nearby Stations -->
+      <section class="card" id="nearbyPanel">
+        <h2 class="card-title">Nearby Stations</h2>
+        <div class="nearby-header">
+          <span id="nearestStatus" class="hint">Location idle</span>
+          <button type="button" id="nearToggle" class="secondary btn-small">📍 Track</button>
+        </div>
+        <div id="nearbyEmpty" class="empty-state">
+          <div class="empty-icon">📍</div>
+          <p>Start tracking to see the closest stations to your current location.</p>
+        </div>
+        <div class="table-wrap" id="nearbyTableWrap" style="display:none;">
+          <table>
+            <thead><tr><th>Station</th><th class="num">Dist</th><th class="num">Est. ETA</th><th></th></tr></thead>
+            <tbody id="nearestBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Road Closures -->
+      <section class="card">
+        <h2 class="card-title">Road Closures</h2>
+        
+        <div id="activeClosuresBox" class="active-closures" style="display:none;">
+          <h3>Active Closures (<span id="closureCount">0</span>)</h3>
+          <ul id="activeClosuresList"></ul>
+          <button type="button" id="reopenAll" class="text-btn mt-2">Reopen all roads</button>
+        </div>
+
+        <div class="field mt-2">
+          <input type="text" id="closureSearch" placeholder="Search roads (e.g., N16 or M1)" />
+        </div>
+        <div id="roadList" class="road-list"></div>
+      </section>
+
+    </aside>
+
+    <!-- Main Map Area -->
+    <section class="map-area">
+      <div id="map"></div>
+      
+      <div class="map-overlay legend-overlay">
+        <ul class="legend">
+          <li><span class="dot start"></span> Start</li>
+          <li><span class="dot end"></span> Dest</li>
+          <li><span class="swatch route"></span> Best Route</li>
+          <li><span class="swatch alt"></span> Alternative</li>
+          <li><span class="swatch closed"></span> Closed</li>
+        </ul>
       </div>
 
-      <div
-        id="panel-map"
-        class="tab-panel"
-        role="tabpanel"
-        aria-labelledby="tab-map"
-        tabindex="0"
-        hidden
-      >
-        <section class="card" aria-labelledby="map-title">
-          <h2 id="map-title">Network map</h2>
-          <p class="hint" style="margin-top: 0">
-            Click a station to set it as the start or destination (<strong
-              id="pickHint"
-              >next click sets the start</strong
-            >). Click a road to close or reopen it.
-          </p>
-          <div class="graph-wrap">
-            <div
-              id="map"
-              role="region"
-              aria-label="Network map of Blantyre fuel stations"
-            ></div>
-          </div>
-          <ul class="legend" aria-label="Map legend">
-            <li><span class="dot start"></span> Start</li>
-            <li><span class="dot end"></span> Destination</li>
-            <li><span class="swatch route"></span> Selected route</li>
-            <li><span class="swatch alt"></span> Alternative route</li>
-            <li><span class="swatch closed"></span> Closed road</li>
-            <li>
-              <span class="swatch"></span> Open road (label =
-              <span id="legendUnit">km</span>)
-            </li>
-          </ul>
-        </section>
-
-        <section class="card">
-          <details class="panel" id="nearbyPanel" open>
-            <summary>
-              Nearby stations (<span id="nearestStatus">idle</span>)
-            </summary>
-            <div class="walk-controls">
-              <button type="button" id="nearToggle" data-on="">
-                📍 Start tracking
-              </button>
-            </div>
-            <div class="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Node</th>
-                    <th>Station</th>
-                    <th class="num">Distance</th>
-                    <th class="num">ETA</th>
-                    <th></th>
-                  </tr>
-                </thead>
-                <tbody id="nearestBody">
-                  <tr>
-                    <td colspan="5" class="hint">
-                      Start tracking to see the closest stations.
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </details>
-        </section>
-
-        <section class="card">
-          <details class="panel" id="closuresPanel">
-            <summary>Road closures (<span id="closureCount">0</span>)</summary>
-            <p class="hint" style="margin-top: 0">
-              Tick a road to close it and watch the routes reroute. If a station
-              becomes unreachable you will be told.
-            </p>
-            <div id="roadList" class="road-list"></div>
-            <button
-              type="button"
-              id="reopenAll"
-              class="secondary"
-              style="margin-top: 14px"
-            >
-              Reopen all roads
-            </button>
-          </details>
-        </section>
+      <div class="map-overlay controls-overlay">
+        <button type="button" id="fitRouteBtn" class="secondary btn-small">⛶ Fit Route</button>
       </div>
+    </section>
+  </main>
 
-      <div
-        id="panel-guide"
-        class="tab-panel"
-        role="tabpanel"
-        aria-labelledby="tab-guide"
-        tabindex="0"
-        hidden
-      >
-        <section class="card">
-          <details class="panel" id="walkthrough">
-            <summary>Algorithm walkthrough</summary>
-            <p class="hint" style="margin-top: 0">
-              Step through Dijkstra's algorithm for the current start,
-              destination and closures. On the map, blue stations are settled,
-              orange ones are in the queue, and the yellow one is being
-              processed.
-            </p>
-            <div class="walk-controls">
-              <button type="button" id="walkReset" class="secondary">
-                &#9198; Reset
-              </button>
-              <button type="button" id="walkPrev" class="secondary">
-                &#9664; Prev
-              </button>
-              <button type="button" id="walkPlay">&#9654; Play</button>
-              <button type="button" id="walkNext" class="secondary">
-                Next &#9654;
-              </button>
-              <span id="walkCount" class="walk-count"></span>
-            </div>
-            <div id="walkText" class="walk-text" aria-live="polite"></div>
-            <div class="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Node</th>
-                    <th>Station</th>
-                    <th class="num">Distance</th>
-                    <th>Via</th>
-                    <th>Status</th>
-                  </tr>
-                </thead>
-                <tbody id="walkBody"></tbody>
-              </table>
-            </div>
-          </details>
-        </section>
-
-        <section class="card how">
-          <h2>How it works</h2>
-          <ol>
-            <li>
-              Every station starts with distance &infin;, except the start (0).
-            </li>
-            <li>
-              A <strong>min-heap</strong> always hands back the unsettled
-              station with the smallest known distance. That distance is now
-              final.
-            </li>
-            <li>
-              Each road leaving that station is checked: if going through it
-              gives a neighbour a shorter distance, the neighbour's distance and
-              "via" station are updated.
-            </li>
-            <li>
-              This repeats until the destination is settled, then the route is
-              traced back through the "via" pointers. With the heap this costs
-              O((V + E) log V).
-            </li>
-            <li>
-              Alternative routes use <strong>Yen's algorithm</strong>, which
-              finds the next-best loop-free routes by re-running Dijkstra with
-              parts of the best routes banned.
-            </li>
-          </ol>
-        </section>
+  <!-- Walkthrough Panel (Bottom Drawer style) -->
+  <section class="walkthrough-drawer">
+    <details>
+      <summary>Algorithm Walkthrough (Dijkstra)</summary>
+      <div class="walkthrough-content">
+        <div class="walk-controls">
+          <button type="button" id="walkReset" class="secondary">&#9198; Reset</button>
+          <button type="button" id="walkPrev" class="secondary">&#9664; Prev</button>
+          <button type="button" id="walkPlay" class="primary">&#9654; Play</button>
+          <button type="button" id="walkNext" class="secondary">Next &#9654;</button>
+          <span id="walkCount" class="walk-count"></span>
+        </div>
+        <div id="walkText" class="walk-text" aria-live="polite"></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Node</th><th>Station</th><th class="num">Dist</th><th>Via</th><th>Status</th></tr></thead>
+            <tbody id="walkBody"></tbody>
+          </table>
+        </div>
       </div>
-    </main>
+    </details>
+  </section>
 
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-    <script src="data.js"></script>
-    <script src="graph.js"></script>
-    <script src="stations.js"></script>
-    <script src="map.js"></script>
-    <script src="combobox.js"></script>
-    <script src="nearest.js"></script>
-    <script src="app.js"></script>
-  </body>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="data.js"></script>
+  <script src="graph.js"></script>
+  <script src="stations.js"></script>
+  <script src="map.js"></script>
+  <script src="combobox.js"></script>
+  <script src="nearest.js"></script>
+  <script src="app.js"></script>
+</body>
 </html>

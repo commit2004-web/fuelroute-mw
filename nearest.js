@@ -51,35 +51,48 @@ function renderNearest(lat, lng, accuracy) {
   setNearestStatus(
     `Location ±${Math.round(accuracy)} m · updated ${new Date().toLocaleTimeString()}`,
   );
+
+  document.getElementById("nearbyEmpty").style.display = "none";
+  document.getElementById("nearbyTableWrap").style.display = "block";
+
   const rows = nearestStations(lat, lng, 5)
     .map(({ id, station, km }) => {
-      const eta = (km / 40) * 60;
+      const eta = (km / 40) * 60; // Assumed 40km/h
       return `<tr>
-      <td class="node"><strong>${escapeHTML(id)}</strong></td>
-      <td>${escapeHTML(station.name)}</td>
-      <td class="num">${km.toFixed(2)} km</td>
-      <td class="num">~${Math.round(eta)} min</td>
-      <td><button type="button" class="linkish" data-use-start="${escapeHTML(id)}">Start</button>
-          <button type="button" class="linkish" data-use-end="${escapeHTML(id)}">Dest</button></td>
+      <td><strong>${escapeHTML(station.name)}</strong><br><span class="hint">${id}</span></td>
+      <td class="num">${km.toFixed(1)} km<br><span class="hint">straight-line</span></td>
+      <td class="num">~${Math.round(eta)} min<br><span class="hint">est. 40km/h</span></td>
+      <td><button type="button" class="text-btn" data-use-start="${escapeHTML(id)}">Set Start</button></td>
     </tr>`;
     })
     .join("");
+
   document.getElementById("nearestBody").innerHTML = rows;
+
   document.querySelectorAll("[data-use-start]").forEach((b) =>
     b.addEventListener("click", () => {
       document.getElementById("startInput").value = b.dataset.useStart;
-      runRoute();
-    }),
-  );
-  document.querySelectorAll("[data-use-end]").forEach((b) =>
-    b.addEventListener("click", () => {
-      document.getElementById("endInput").value = b.dataset.useEnd;
-      runRoute();
+      if (resolveStation(document.getElementById("endInput").value)) runRoute();
     }),
   );
 }
 
 function useMyLocationAsStart() {
+  navigator.geolocation.getCurrentPosition(
+    pos => {
+      const [{ id }] = nearestStations(pos.coords.latitude, pos.coords.longitude, 1);
+      document.getElementById("startInput").value = id;
+      if (resolveStation(document.getElementById("endInput").value)) runRoute();
+    },
+    err => {
+      // Replaced alert with inline status
+      document.getElementById("nearestStatus").textContent = `Location error: ${err.message}`;
+    }
+  );
+}
+
+document.getElementById("nearToggle").addEventListener("click", toggleTracking);
+document.getElementById("useLocBtn").addEventListener("click", useMyLocationAsStart);function useMyLocationAsStart() {
   navigator.geolocation.getCurrentPosition(
     (pos) => {
       const [{ id }] = nearestStations(
@@ -88,11 +101,20 @@ function useMyLocationAsStart() {
         1,
       );
       document.getElementById("startInput").value = id;
-      runRoute();
+      if (resolveStation(document.getElementById("endInput").value)) runRoute();
     },
-    (err) => alert(`Could not get location: ${err.message}`),
+    (err) => {
+      // Replaced alert with inline status
+      document.getElementById("nearestStatus").textContent =
+        `Location error: ${err.message}`;
+    },
   );
 }
+
+document.getElementById("nearToggle").addEventListener("click", toggleTracking);
+document
+  .getElementById("useLocBtn")
+  .addEventListener("click", useMyLocationAsStart);
 
 document.getElementById("nearToggle").addEventListener("click", toggleTracking);
 document

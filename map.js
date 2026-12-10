@@ -7,7 +7,8 @@ function initMap() {
   map = L.map("map", { zoomControl: true }).setView([-15.79, 35.04], 12);
   L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
     maxZoom: 19,
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+    attribution:
+      '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
   }).addTo(map);
   roadLayer = L.layerGroup().addTo(map);
   routeLayer = L.layerGroup().addTo(map);
@@ -25,34 +26,46 @@ function drawMap(state = {}) {
   const walk = state.walkthrough || null;
   const metric = state.metric || "km";
 
-  roads.forEach(road => {
+  roads.forEach((road) => {
     const a = stations[road.from];
     const b = stations[road.to];
     const closed = closedRoads.has(road.key);
-    const line = L.polyline([[a.lat, a.lng], [b.lat, b.lng]], {
-      color: closed ? "#e74c3c" : "#9aa7b2",
-      weight: closed ? 3 : 2,
-      dashArray: closed ? "6 5" : null,
-      opacity: 0.9
-    }).addTo(roadLayer);
+    const line = L.polyline(
+      [
+        [a.lat, a.lng],
+        [b.lat, b.lng],
+      ],
+      {
+        color: closed ? "#e74c3c" : "#9aa7b2",
+        weight: closed ? 3 : 2,
+        dashArray: closed ? "6 5" : null,
+        opacity: 0.9,
+      },
+    ).addTo(roadLayer);
 
     line.bindTooltip(
       `${road.from}-${road.to} · ${metric === "km" ? road.km.toFixed(1) + " km" : road.min.toFixed(1) + " min"}`,
-      { sticky: true }
+      { sticky: true },
     );
     line.on("click", () =>
-      document.dispatchEvent(new CustomEvent("roadtoggle", { detail: { key: road.key } })));
+      document.dispatchEvent(
+        new CustomEvent("roadtoggle", { detail: { key: road.key } }),
+      ),
+    );
   });
 
   routes.forEach((route, index) => {
-    L.polyline(route.path.map(id => [stations[id].lat, stations[id].lng]), {
-      color: index === 0 ? "#28b463" : "#e67e22",
-      weight: index === 0 ? 6 : 4,
-      opacity: 0.9
-    }).addTo(routeLayer);
+    L.polyline(
+      route.path.map((id) => [stations[id].lat, stations[id].lng]),
+      {
+        color: index === 0 ? "#28b463" : "#e67e22",
+        weight: index === 0 ? 6 : 4,
+        opacity: 0.9,
+      },
+    ).addTo(routeLayer);
   });
 
-  const onRoute = new Set(routes.flatMap(route => route.path));
+  const onRoute = new Set(routes.flatMap((route) => route.path));
   const settled = new Set(walk?.settled || []);
   const frontier = new Set(walk?.frontier || []);
 
@@ -86,10 +99,45 @@ function drawMap(state = {}) {
       color: stroke,
       fillColor: fill,
       fillOpacity: 0.95,
-      weight: 2.5
+      weight: 2.5,
     }).addTo(stationLayer);
     marker.bindTooltip(`${id} - ${station.name}`, { direction: "top" });
     marker.on("click", () =>
-      document.dispatchEvent(new CustomEvent("stationpick", { detail: { id } })));
+      document.dispatchEvent(
+        new CustomEvent("stationpick", { detail: { id } }),
+      ),
+    );
   });
 }
+
+function fitRouteToView() {
+  if (!map) return;
+  const bounds = L.latLngBounds([]);
+
+  // Add current route to bounds
+  if (routeOptions.length > 0) {
+    routeOptions[selectedRoute].path.forEach((id) => {
+      bounds.extend([stations[id].lat, stations[id].lng]);
+    });
+  } else {
+    // If no route, fit all stations
+    Object.values(stations).forEach((s) => bounds.extend([s.lat, s.lng]));
+  }
+
+  if (bounds.isValid()) {
+    map.fitBounds(bounds, { padding: [50, 50] });
+  }
+}
+
+// Auto-fit when a new route is drawn
+const originalDrawMap = drawMap;
+drawMap = function (state) {
+  originalDrawMap(state);
+  if (state.routes && state.routes.length > 0) {
+    setTimeout(fitRouteToView, 100); // Small delay to ensure polylines are rendered
+  }
+};
+
+document
+  .getElementById("fitRouteBtn")
+  .addEventListener("click", fitRouteToView);

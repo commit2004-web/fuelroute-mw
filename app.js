@@ -65,7 +65,16 @@ function renderRoute(route, index) {
   const metric = metricSelect.value;
   const path = route.path
     .map((id) => `<strong>${escapeHTML(id)}</strong>`)
-    .join(' <span class="arrow">&rarr;</span> ');
+    .join(" &rarr; ");
+
+  let deltaHTML = "";
+  if (index > 0) {
+    const best = routeOptions[0];
+    const dKm = route.km - best.km;
+    const dMin = route.min - best.min;
+    deltaHTML = `<span class="delta-badge">+${dKm.toFixed(1)} km / +${Math.round(dMin)} min</span>`;
+  }
+
   const rows = route.path
     .map(
       (id, rowIndex) => `
@@ -77,26 +86,26 @@ function renderRoute(route, index) {
     </tr>`,
     )
     .join("");
+
   return `
     <div class="result${index ? " alt" : ""}">
-      <div class="metric">
-        <span class="metric-label">${index ? `Alternative ${index + 1}` : "Best route"} · ${metric === "km" ? "Distance" : "Estimated time"}</span>
-        <span class="distance">${displayMetric(route[metric], metric)}</span>
-        <span class="metric-sub">${displayMetric(route.km, "km")} · ${displayMetric(route.min, "min")}</span>
+      <div class="result-header">
+        <div class="result-title">${index ? `Alternative ${index}` : "Best Route"}</div>
+        ${deltaHTML}
       </div>
-      <div class="metric">
-        <span class="metric-label">Route</span>
-        <span class="path">${path}</span>
+      <div class="result-metrics">
+        <span><strong>${displayMetric(route[metric], metric)}</strong> (${metric === "km" ? "Distance" : "Time"})</span>
       </div>
-      <div class="metric wide">
-        <span class="metric-label">Road-by-road stations</span>
-        <div class="table-wrap">
+      <div class="path mt-2">${path}</div>
+      <details class="mt-2">
+        <summary class="text-btn" style="cursor:pointer">View road-by-road details</summary>
+        <div class="table-wrap mt-2">
           <table>
-            <thead><tr><th>Stop #</th><th>Node ID</th><th>Fuel station name</th><th>Road / location</th></tr></thead>
+            <thead><tr><th>Stop</th><th>Node</th><th>Station</th><th>Road</th></tr></thead>
             <tbody>${rows}</tbody>
           </table>
         </div>
-      </div>
+      </details>
     </div>`;
 }
 
@@ -115,7 +124,7 @@ function renderResults() {
     button.addEventListener("click", () => {
       selectedRoute = Number(button.dataset.route);
       renderResults();
-      refreshGraph();
+      refreshMap();
     });
   });
 }
@@ -306,7 +315,39 @@ function toggleWalkthroughPlay() {
 
 function renderRoadClosures() {
   const list = document.getElementById("roadList");
-  list.innerHTML = roads
+  const searchInput = document
+    .getElementById("closureSearch")
+    .value.toLowerCase();
+
+  // 1. Render Active Closures Box
+  const activeBox = document.getElementById("activeClosuresBox");
+  const activeList = document.getElementById("activeClosuresList");
+  document.getElementById("closureCount").textContent = closedRoads.size;
+
+  if (closedRoads.size > 0) {
+    activeBox.style.display = "block";
+    activeList.innerHTML = [...closedRoads]
+      .map((key) => {
+        const road = roads.find((r) => r.key === key);
+        return `<li>${road.from}–${road.to} <button type="button" data-reopen="${key}" title="Reopen road">✕</button></li>`;
+      })
+      .join("");
+    activeList.querySelectorAll("[data-reopen]").forEach((btn) => {
+      btn.addEventListener("click", () => toggleRoad(btn.dataset.reopen));
+    });
+  } else {
+    activeBox.style.display = "none";
+  }
+
+  // 2. Render Filtered List
+  const filteredRoads = roads.filter(
+    (road) =>
+      road.from.toLowerCase().includes(searchInput) ||
+      road.to.toLowerCase().includes(searchInput) ||
+      road.km.toString().includes(searchInput),
+  );
+
+  list.innerHTML = filteredRoads
     .map((road) => {
       const closed = closedRoads.has(road.key);
       return `<label class="${closed ? "closed-road" : ""}">
@@ -315,13 +356,10 @@ function renderRoadClosures() {
     </label>`;
     })
     .join("");
+
   list.querySelectorAll("[data-road]").forEach((input) => {
     input.addEventListener("change", () => toggleRoad(input.dataset.road));
   });
-  document.getElementById("closureCount").textContent = closedRoads.size;
-  document.getElementById("closureSummary").textContent = closedRoads.size
-    ? `${closedRoads.size} road${closedRoads.size === 1 ? "" : "s"} closed`
-    : "None";
 }
 
 function toggleRoad(key) {
@@ -350,28 +388,56 @@ function handleStationPick(id) {
     runRoute();
 }
 
+// ── UI Interactions ──
 document.getElementById("findButton").addEventListener("click", runRoute);
+
 document.getElementById("swapButton").addEventListener("click", () => {
   [startInput.value, endInput.value] = [endInput.value, startInput.value];
   runRoute();
 });
+
+document.getElementById("clearBtn").addEventListener("click", () => {
+  startInput.value = "";
+  endInput.value = "";
+  routeOptions = [];
+  selectedRoute = 0;
+  output.innerHTML = "";
+  walkthroughSteps = [];
+  walkthroughIndex = -1;
+  renderWalkthrough();
+  refreshMap();
+});
+
 [startInput, endInput].forEach((input) =>
   input.addEventListener("keydown", (event) => {
     if (event.key === "Enter" && !event.defaultPrevented) runRoute();
   }),
 );
-metricSelect.addEventListener("change", () => {
-  if (resolveStation(startInput.value) && resolveStation(endInput.value))
-    runRoute();
-  else refreshGraph();
+
+// Metric Segmented Control
+document.querySelectorAll('input[name="metric"]').forEach((radio) => {
+  radio.addEventListener("change", (e) => {
+    metricSelect.value = e.target.value;
+    if (resolveStation(startInput.value) && resolveStation(endInput.value))
+      runRoute();
+    else refreshMap();
+  });
 });
+
+// Closures
+document
+  .getElementById("closureSearch")
+  .addEventListener("input", renderRoadClosures);
+
 document.getElementById("reopenAll").addEventListener("click", () => {
   closedRoads.clear();
   renderRoadClosures();
   if (resolveStation(startInput.value) && resolveStation(endInput.value))
     runRoute();
-  else refreshGraph();
+  else refreshMap();
 });
+
+// Walkthrough Controls
 document
   .getElementById("walkNext")
   .addEventListener("click", () => setWalkthroughStep(walkthroughIndex + 1));
@@ -385,42 +451,12 @@ document.getElementById("walkReset").addEventListener("click", () => {
 document
   .getElementById("walkPlay")
   .addEventListener("click", toggleWalkthroughPlay);
-document.addEventListener("roadtoggle", (event) =>
-  toggleRoad(event.detail.key),
-);
-document.addEventListener("stationpick", (event) =>
-  handleStationPick(event.detail.id),
-);
 
-const mainTabs = [...document.querySelectorAll('[role="tab"]')];
+// Map Events
+document.addEventListener("roadtoggle", (e) => toggleRoad(e.detail.key));
+document.addEventListener("stationpick", (e) => handleStationPick(e.detail.id));
 
-function activateMainTab(tab, moveFocus = false) {
-  mainTabs.forEach((item) => {
-    const active = item === tab;
-    item.setAttribute("aria-selected", String(active));
-    item.tabIndex = active ? 0 : -1;
-    document.getElementById(item.getAttribute("aria-controls")).hidden =
-      !active;
-  });
-  if (moveFocus) tab.focus();
-  if (tab.id === "tab-map") refreshGraph();
-}
-
-mainTabs.forEach((tab, index) => {
-  tab.addEventListener("click", () => activateMainTab(tab));
-  tab.addEventListener("keydown", (event) => {
-    let nextIndex = index;
-    if (event.key === "ArrowRight") nextIndex = (index + 1) % mainTabs.length;
-    else if (event.key === "ArrowLeft")
-      nextIndex = (index - 1 + mainTabs.length) % mainTabs.length;
-    else if (event.key === "Home") nextIndex = 0;
-    else if (event.key === "End") nextIndex = mainTabs.length - 1;
-    else return;
-    event.preventDefault();
-    activateMainTab(mainTabs[nextIndex], true);
-  });
-});
-
+// Comboboxes
 function populateComboboxes() {
   const onSelect = () => {
     if (resolveStation(startInput.value) && resolveStation(endInput.value))
@@ -432,6 +468,7 @@ function populateComboboxes() {
   initCombobox(endInput, document.getElementById("endListbox"), opts);
 }
 
+// Boot
 (async function boot() {
   await loadStations();
   populateComboboxes();
