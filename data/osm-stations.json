@@ -1,0 +1,50 @@
+[
+  {
+    "id": "OSM1001",
+    "name": "Puma Energy Area 47",
+    "brand": "Puma",
+    "road": "M1 Road (Lilongwe)",
+    "lat": -13.955,
+    "lng": 33.795
+  },
+  {
+    "id": "OSM1002",
+    "name": "TotalEnergies Lilongwe",
+    "brand": "TotalEnergies",
+    "road": "Kamuzu Procession Rd",
+    "lat": -13.972,
+    "lng": 33.775
+  },
+  {
+    "id": "OSM1003",
+    "name": "Petroda Mzuzu",
+    "brand": "Petroda",
+    "road": "M1 Road (Mzuzu)",
+    "lat": -11.462,
+    "lng": 34.015
+  },
+  {
+    "id": "OSM1004",
+    "name": "Puma Energy Zomba",
+    "brand": "Puma",
+    "road": "M3 Road (Zomba)",
+    "lat": -15.385,
+    "lng": 35.32
+  },
+  {
+    "id": "OSM1005",
+    "name": "Mount Meru Mangochi",
+    "brand": "Mount Meru",
+    "road": "M3 Road (Mangochi)",
+    "lat": -14.478,
+    "lng": 35.264
+  },
+  {
+    "id": "OSM1006",
+    "name": "TotalEnergies Salima",
+    "brand": "TotalEnergies",
+    "road": "M14 Road (Salima)",
+    "lat": -13.78,
+    "lng": 34.455
+  }
+]

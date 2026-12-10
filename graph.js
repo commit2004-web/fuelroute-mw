@@ -1,3 +1,6 @@
+// NOTE: `adjacency` only contains edges between the curated 20 stations.
+// OSM stations loaded by stations.js are proximity-only until Stage 4
+// precomputes real road edges (via OSRM). app.js guards against routing to them.
 class MinHeap {
   constructor() {
     this.items = [];
@@ -25,7 +28,11 @@ class MinHeap {
         const left = index * 2 + 1;
         const right = left + 1;
         if (left >= this.items.length) break;
-        const child = right < this.items.length && this.items[right].priority < this.items[left].priority ? right : left;
+        const child =
+          right < this.items.length &&
+          this.items[right].priority < this.items[left].priority
+            ? right
+            : left;
         if (this.items[child].priority >= last.priority) break;
         this.items[index] = this.items[child];
         index = child;
@@ -44,8 +51,8 @@ function roadKey(a, b) {
   return [a, b].sort().join("|");
 }
 
-const roadByKey = new Map(roads.map(road => [road.key, road]));
-const adjacency = new Map(Object.keys(stations).map(id => [id, []]));
+const roadByKey = new Map(roads.map((road) => [road.key, road]));
+const adjacency = new Map(Object.keys(stations).map((id) => [id, []]));
 for (const road of roads) {
   adjacency.get(road.from).push({ to: road.to, road });
   adjacency.get(road.to).push({ to: road.from, road });
@@ -55,11 +62,29 @@ function edgeWeight(road, metric) {
   return road[metric];
 }
 
-function dijkstra(start, end, metric, closedRoads = new Set(), bannedNodes = new Set(), bannedRoads = new Set(), captureSteps = false) {
-  if (!stations[start] || !stations[end] || bannedNodes.has(start) || bannedNodes.has(end)) return null;
+function dijkstra(
+  start,
+  end,
+  metric,
+  closedRoads = new Set(),
+  bannedNodes = new Set(),
+  bannedRoads = new Set(),
+  captureSteps = false,
+) {
+  if (
+    !stations[start] ||
+    !stations[end] ||
+    bannedNodes.has(start) ||
+    bannedNodes.has(end)
+  )
+    return null;
 
-  const distances = Object.fromEntries(Object.keys(stations).map(id => [id, Infinity]));
-  const previous = Object.fromEntries(Object.keys(stations).map(id => [id, null]));
+  const distances = Object.fromEntries(
+    Object.keys(stations).map((id) => [id, Infinity]),
+  );
+  const previous = Object.fromEntries(
+    Object.keys(stations).map((id) => [id, null]),
+  );
   const settled = new Set();
   const heap = new MinHeap();
   const steps = [];
@@ -73,8 +98,13 @@ function dijkstra(start, end, metric, closedRoads = new Set(), bannedNodes = new
 
     const relaxing = [];
     for (const { to, road } of adjacency.get(current)) {
-      if (settled.has(to) || bannedNodes.has(to) ||
-          closedRoads.has(road.key) || bannedRoads.has(road.key)) continue;
+      if (
+        settled.has(to) ||
+        bannedNodes.has(to) ||
+        closedRoads.has(road.key) ||
+        bannedRoads.has(road.key)
+      )
+        continue;
       const candidate = distances[current] + edgeWeight(road, metric);
       if (candidate < distances[to]) {
         distances[to] = candidate;
@@ -89,16 +119,19 @@ function dijkstra(start, end, metric, closedRoads = new Set(), bannedNodes = new
       steps.push({
         current,
         settled: [...settled],
-        frontier: [...new Set(heap.items.map(item => item.node))].filter(id => !settled.has(id)),
+        frontier: [...new Set(heap.items.map((item) => item.node))].filter(
+          (id) => !settled.has(id),
+        ),
         relaxing,
         distances: { ...distances },
-        previous: { ...previous }
+        previous: { ...previous },
       });
     }
     if (current === end) break;
   }
 
-  if (!Number.isFinite(distances[end])) return captureSteps ? { steps, result: null } : null;
+  if (!Number.isFinite(distances[end]))
+    return captureSteps ? { steps, result: null } : null;
 
   const path = [];
   for (let node = end; node !== null; node = previous[node]) {
@@ -111,7 +144,7 @@ function dijkstra(start, end, metric, closedRoads = new Set(), bannedNodes = new
     path,
     distance: distances[end],
     km: pathDistance(path),
-    min: pathTime(path)
+    min: pathTime(path),
   };
   return captureSteps ? { steps, result } : result;
 }
@@ -142,30 +175,48 @@ function kShortestPaths(start, end, metric, closedRoads, limit = 3) {
       const rootPath = previousPath.slice(0, i + 1);
       const bannedRoads = new Set();
       for (const route of accepted) {
-        if (route.path.length > i && rootPath.every((node, index) => route.path[index] === node)) {
+        if (
+          route.path.length > i &&
+          rootPath.every((node, index) => route.path[index] === node)
+        ) {
           bannedRoads.add(roadKey(route.path[i], route.path[i + 1]));
         }
       }
 
       const bannedNodes = new Set(rootPath.slice(0, -1));
-      const spurPath = dijkstra(rootPath[rootPath.length - 1], end, metric, closedRoads, bannedNodes, bannedRoads);
+      const spurPath = dijkstra(
+        rootPath[rootPath.length - 1],
+        end,
+        metric,
+        closedRoads,
+        bannedNodes,
+        bannedRoads,
+      );
       if (!spurPath) continue;
 
       const combined = rootPath.slice(0, -1).concat(spurPath.path);
       const signature = combined.join(">");
-      if (banned.has(signature) || accepted.some(route => route.path.join(">") === signature)) continue;
+      if (
+        banned.has(signature) ||
+        accepted.some((route) => route.path.join(">") === signature)
+      )
+        continue;
       const candidate = {
         path: combined,
         distance: metric === "km" ? pathDistance(combined) : pathTime(combined),
         km: pathDistance(combined),
-        min: pathTime(combined)
+        min: pathTime(combined),
       };
       candidates.set(signature, candidate);
       banned.add(signature);
     }
 
     if (!candidates.size) break;
-    const best = [...candidates.values()].sort((a, b) => a[metric] - b[metric] || a.path.join(">").localeCompare(b.path.join(">")))[0];
+    const best = [...candidates.values()].sort(
+      (a, b) =>
+        a[metric] - b[metric] ||
+        a.path.join(">").localeCompare(b.path.join(">")),
+    )[0];
     candidates.delete(best.path.join(">"));
     accepted.push(best);
   }
